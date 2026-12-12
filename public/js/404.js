@@ -51,6 +51,7 @@
 	var sportDivisions = {
 		ncaaf: ['fbs', 'fcs'],
 		ncaam: ['d1'],
+		ncaaw: ['d1'],
 	};
 	var validDivisions = sportDivisions[prefix] || ['fbs', 'fcs'];
 	if (!validDivisions.includes(division)) {
@@ -61,6 +62,18 @@
 	var yearInfo = avail[year];
 	var weeks = Number(yearInfo.weeks);
 	var postseason = Boolean(yearInfo.postseason);
+
+	if (Array.isArray(yearInfo.regularWeeks)) {
+		var weekNumber = Number(week);
+		var targetWeek = yearInfo.regularWeeks.includes(weekNumber)
+			? String(weekNumber)
+			: postseason
+				? 'final'
+				: String(weeks);
+		var target = '/' + prefix + '/ranking/' + division + '/' + year + '/' + targetWeek;
+		if (path !== target) window.location.replace(target + '/');
+		return;
+	}
 
 	if (week.toLowerCase() === 'final' && !postseason) {
 		window.location.replace('/' + prefix + '/ranking/' + division + '/' + year + '/' + weeks);

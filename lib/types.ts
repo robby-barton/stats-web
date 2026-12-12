@@ -3,6 +3,7 @@
 export type YearRanks = {
 	weeks: number;
 	postseason: boolean;
+	regularWeeks?: number[];
 };
 
 export type AvailRanks = {

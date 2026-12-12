@@ -22,12 +22,19 @@ export function divisionTargetUrl(initials: SelectorInitials, newDivision: strin
 	return `/${initials.sport}/ranking/${newDivision}/${initials.year}/${initials.week}`;
 }
 
-/**
- * Target URL when the year dropdown changes. The "final" week only exists for
- * years with a postseason, so a week pointing at the last week of a
- * non-postseason year follows along as a plain week number.
- */
+/** Target URL when the year dropdown changes. */
 export function yearTargetUrl(availRanks: AvailRanks, initials: SelectorInitials, newYear: string): string {
+	const destination = availRanks[newYear];
+	if (destination.regularWeeks) {
+		// Women's snapshots need not be contiguous. Keep the selected week only
+		// if the destination has it, otherwise use that season's latest snapshot.
+		const hasWeek =
+			initials.week === 'final'
+				? destination.postseason
+				: destination.regularWeeks.includes(Number(initials.week));
+		const week = hasWeek ? initials.week : destination.postseason ? 'final' : destination.weeks.toString();
+		return `/${initials.sport}/ranking/${initials.division}/${newYear}/${week}`;
+	}
 	if (!availRanks[initials.year].postseason && initials.week == availRanks[initials.year].weeks.toString()) {
 		return `/${initials.sport}/ranking/${initials.division}/${newYear}/final`;
 	}
@@ -91,10 +98,11 @@ export function renderSelector({ availRanks, division, year, week, sport }: Sele
 	const weekSelect = document.createElement('select');
 	weekSelect.title = 'week';
 	weekSelect.className = styles.weekDropdown;
-	for (let i = 1; i <= yearRanks.weeks; i++) {
+	const publishedWeeks = yearRanks.regularWeeks ?? Array.from({ length: yearRanks.weeks }, (_, i) => i + 1);
+	for (const publishedWeek of publishedWeeks) {
 		const o = document.createElement('option');
-		o.value = i.toString();
-		o.textContent = 'Week ' + i;
+		o.value = publishedWeek.toString();
+		o.textContent = 'Week ' + publishedWeek;
 		weekSelect.appendChild(o);
 	}
 	if (yearRanks.postseason) {
