@@ -8,7 +8,14 @@ const SPORTS = {
 	ncaaw: { dbSport: 'ncaaw', divisions: ['d1'], optional: true },
 };
 
+// Ranking rows are stored per division in the shared `fbs` column: FBS and
+// D1 use true, FCS uses false.
+function isFbsDivision(division) {
+	return division === 'fbs' || division === 'd1';
+}
+
 module.exports = {
 	CHART_MAX_Y,
 	SPORTS,
+	isFbsDivision,
 };

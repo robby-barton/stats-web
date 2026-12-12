@@ -34,18 +34,20 @@ function publishedRankingsFilter(sport) {
 		: sql``;
 }
 
-async function availableRankingsDB(sport) {
+// Availability is queried per division so a season's published weeks, Final
+// flag, and week numbers are exactly what the ranking page queries for that
+// sport/division will return — never a cross-division maximum.
+async function availableRankingsDB(sport, fbs) {
 	const rankingObjects = await getSql()`
 		select
 			year,
-			max(case when postseason = 0 then week else 0 end) as weeks,
 			max(postseason) as postseason,
-			array_agg(distinct week order by week) filter (
-				where sport = 'ncaaw' and postseason = 0 and week > 0
-			) as regular_weeks
+			array_agg(distinct week order by week) filter (where postseason = 0) as regular_weeks
 		from team_week_results
 		where
-			sport = ${sport} ${publishedRankingsFilter(sport)}
+			sport = ${sport} and
+			fbs = ${fbs} and
+			(postseason = 1 or (postseason = 0 and week > 0)) ${publishedRankingsFilter(sport)}
 		group by
 			year
 		order by

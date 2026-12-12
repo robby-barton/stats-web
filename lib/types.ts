@@ -1,13 +1,17 @@
 /* istanbul ignore file */
 
 export type YearRanks = {
-	weeks: number;
 	postseason: boolean;
-	regularWeeks?: number[];
+	regularWeeks: number[];
 };
 
 export type AvailRanks = {
 	[index: string]: YearRanks;
+};
+
+/** Availability for every published division of one sport. */
+export type SportAvail = {
+	[division: string]: AvailRanks;
 };
 
 export type Team = {

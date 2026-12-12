@@ -173,11 +173,13 @@ All tables are written by stats-go. Schema changes originate there.
 | `/about/`                      | `src/about/`                                     |
 
 Divisions are defined per sport in the `SPORTS` constant
-(`eleventy/lib/constants.js` and `lib/constants.ts`). A sport marked
-`optional: true` (currently `ncaaw`) contributes no pages, nav entries, or
-sitemap links when the database has no ranking rows for it; required sports
-fail the build instead. Women's ranking URLs, selector options, and 404
-fallbacks use the published week numbers, which can be non-contiguous.
+(`eleventy/lib/constants.js` and `lib/constants.ts`). The site discovers actual
+regular weeks and Finals per sport, division, and season. Page generation,
+sitemaps, dropdowns, default sport links, and 404 fallbacks all use this
+catalog, including when regular weeks are non-contiguous. Divisions with no
+published snapshots are omitted. If an entire sport has no published
+snapshots, the build fails unless that sport is marked `optional: true`
+(currently `ncaaw`).
 
 ## Key Dependencies
 

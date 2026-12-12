@@ -1,11 +1,11 @@
 import '../assets/css/global.css';
 import { initRanking } from '@components/ranking';
-import { AvailRanks, Rank } from '@lib/types';
+import { Rank, SportAvail } from '@lib/types';
 
 import { getIslandProps } from './island-utils';
 
 type RankingData = {
-	availRanks: AvailRanks;
+	availRanks: SportAvail;
 	ranking: Rank[];
 	division: string;
 	year: number;

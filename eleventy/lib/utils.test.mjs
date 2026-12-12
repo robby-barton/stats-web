@@ -13,7 +13,7 @@ describe('caching', () => {
 		return {
 			availableRankingsDB: async () => {
 				callCounts.rankings += 1;
-				return [{ year: 2024, weeks: 5, postseason: 1 }];
+				return [{ year: 2024, postseason: 1, regular_weeks: [1, 2, 3, 4, 5] }];
 			},
 			availableTeamsDB: async () => {
 				callCounts.teams += 1;
@@ -38,14 +38,14 @@ describe('caching', () => {
 		expect(second).toBe(first);
 	});
 
-	it('shares one in-flight promise between concurrent calls (one underlying fetch)', async () => {
+	it('shares one in-flight availability load between concurrent callers', async () => {
 		const utils = await loadUtils();
 		const calls = { rankings: 0, teams: 0 };
 		utils.setDb(makeDb(calls));
 
 		const [a, b] = await Promise.all([utils.availableRankings('ncaaf'), utils.availableRankings('ncaaf')]);
 
-		expect(calls.rankings).toBe(1);
+		expect(calls.rankings).toBe(2); // Once per division, not once per caller.
 		expect(b).toBe(a);
 	});
 
@@ -227,10 +227,10 @@ describe('optional sports', () => {
 			...makeEmptyDb(),
 			availableRankingsDB: async (sport) => {
 				if (sport === 'ncaaf') {
-					return [{ year: 2024, weeks: 5, postseason: 1 }];
+					return [{ year: 2024, postseason: 1, regular_weeks: [1, 2, 3, 4, 5] }];
 				}
 				if (sport === 'ncaam') {
-					return [{ year: 2025, weeks: 4, postseason: 0 }];
+					return [{ year: 2025, postseason: 0, regular_weeks: [1, 2, 3, 4] }];
 				}
 				return [];
 			},
@@ -258,16 +258,16 @@ describe('optional sports', () => {
 			availableRankingsDB: async (sport) => {
 				if (sport === 'ncaaw') {
 					// Live season (no Final yet) plus an archived season whose
-					// only snapshot is the Final (weeks=0, postseason=1).
+					// only snapshot is the Final.
 					return [
-						{ year: 2027, weeks: 3, postseason: 0, regular_weeks: [1, 3] },
-						{ year: 2026, weeks: 0, postseason: 1, regular_weeks: null },
+						{ year: 2027, postseason: 0, regular_weeks: [1, 3] },
+						{ year: 2026, postseason: 1, regular_weeks: null },
 					];
 				}
 				if (sport === 'ncaaf') {
-					return [{ year: 2024, weeks: 5, postseason: 1 }];
+					return [{ year: 2024, postseason: 1, regular_weeks: [1, 2, 3, 4, 5] }];
 				}
-				return [{ year: 2025, weeks: 4, postseason: 0 }];
+				return [{ year: 2025, postseason: 0, regular_weeks: [1, 2, 3, 4] }];
 			},
 			availableTeamsDB: async (sport) => {
 				if (sport === 'ncaaw') {
@@ -401,6 +401,104 @@ describe('optional sports', () => {
 		const rankedTeams = await utils.getRankedTeams('ncaaw');
 		expect(rankedTeams).toHaveLength(1);
 		expect(rankedTeams[0].name).toBe('Shared U (W)');
+	});
+});
+
+describe('division-aware ranking paths', () => {
+	function makeEmptyDb() {
+		return {
+			availableRankingsDB: async () => [],
+			availableTeamsDB: async (sport) =>
+				sport === 'ncaaw' ? [] : [{ team_id: 1, name: 'Alpha', logo: '', logo_dark: '' }],
+			getRankingsForYearDB: async () => [],
+			getRankingsForDivisionDB: async () => [],
+			getAllTeamRankingsDB: async () => [],
+			allGamesDB: async () => [],
+		};
+	}
+
+	function regularWeeksRows(year, weeks) {
+		return [{ year, postseason: 0, regular_weeks: weeks }];
+	}
+
+	it('generates per-division paths so unequal schedules do not synthesize empty pages', async () => {
+		const utils = await loadUtils();
+		utils.setDb({
+			...makeEmptyDb(),
+			availableRankingsDB: async (sport, fbs) => {
+				if (sport === 'ncaaf' && fbs === true) {
+					return regularWeeksRows(2001, [1, 2, 3]);
+				}
+				if (sport === 'ncaaf' && fbs === false) {
+					return regularWeeksRows(2001, [1, 2, 3, 4]);
+				}
+				if (sport === 'ncaam' && fbs === true) {
+					return regularWeeksRows(2025, [1, 2, 3, 4]);
+				}
+				return [];
+			},
+		});
+
+		const paths = await utils.getRankingPathParams();
+		const fbsWeeks = paths
+			.filter((p) => p.params.sport === 'ncaaf' && p.params.division === 'fbs')
+			.map((p) => p.params.week);
+		const fcsWeeks = paths
+			.filter((p) => p.params.sport === 'ncaaf' && p.params.division === 'fcs')
+			.map((p) => p.params.week);
+		expect(fbsWeeks).toEqual(['1', '2', '3']);
+		expect(fcsWeeks).toEqual(['1', '2', '3', '4']);
+	});
+
+	it('does not generate pages for weeks the division never published', async () => {
+		const utils = await loadUtils();
+		utils.setDb({
+			...makeEmptyDb(),
+			availableRankingsDB: async (sport, fbs) => {
+				if (sport === 'ncaam' && fbs === true) {
+					// D1 rows stop at week 15; any week 16-17 rows live outside
+					// the division and must not leak into its availability.
+					return regularWeeksRows(
+						2021,
+						Array.from({ length: 15 }, (_, i) => i + 1),
+					);
+				}
+				if (sport === 'ncaam' && fbs === false) {
+					return regularWeeksRows(2021, [16, 17]);
+				}
+				if (sport === 'ncaaf') {
+					return regularWeeksRows(2024, [1, 2, 3, 4, 5]);
+				}
+				return [];
+			},
+		});
+
+		const paths = await utils.getRankingPathParams();
+		const weeks = paths.filter((p) => p.params.sport === 'ncaam').map((p) => p.params.week);
+		expect(weeks).toEqual(Array.from({ length: 15 }, (_, i) => String(i + 1)));
+	});
+
+	it('emits no Final path when the season has none and honors gaps in published weeks', async () => {
+		const utils = await loadUtils();
+		utils.setDb({
+			...makeEmptyDb(),
+			availableRankingsDB: async (sport, fbs) => {
+				if (sport === 'ncaaf' && fbs === true) {
+					return regularWeeksRows(2026, [1, 3]);
+				}
+				if (sport === 'ncaaf' && fbs === false) {
+					return regularWeeksRows(2026, [1]);
+				}
+				if (sport === 'ncaam' && fbs === true) {
+					return regularWeeksRows(2025, [1, 2, 3, 4]);
+				}
+				return [];
+			},
+		});
+
+		const paths = await utils.getRankingPathParams();
+		const fbsPaths = paths.filter((p) => p.params.sport === 'ncaaf' && p.params.division === 'fbs');
+		expect(fbsPaths.map((p) => p.params.week)).toEqual(['1', '3']);
 	});
 });
 

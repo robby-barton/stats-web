@@ -1,4 +1,4 @@
-const { CHART_MAX_Y, SPORTS } = require('./constants');
+const { CHART_MAX_Y, SPORTS, isFbsDivision } = require('./constants');
 let db = require('./db.js');
 
 function isAllYears() {
@@ -11,38 +11,41 @@ function isOptionalSport(sport) {
 	return Object.values(SPORTS).some((config) => config.dbSport === sport && config.optional);
 }
 
-// Build-scoped caches: each entry holds the PROMISE of the computed value so
-// concurrent in-flight calls share one underlying fetch. Cleared by
-// clearCaches() on the 'eleventy.before' event (see eleventy.config.cjs).
-let rankingsBySport = {};
-async function availableRankings(sport) {
-	if (!rankingsBySport[sport]) {
-		rankingsBySport[sport] = (async () => {
-			const rankingObjects = await db.availableRankingsDB(sport);
-			if (!rankingObjects.length) {
-				// Optional sports (e.g. ncaaw) simply contribute no pages when the
-				// database has no ranking rows for them; required sports are a
-				// build-fatal data problem.
-				if (isOptionalSport(sport)) {
-					return {};
-				}
-				throw new Error(`Not found: no rankings available for sport '${sport}'`);
-			}
+// Use the first configured division with data, then its latest year and
+// snapshot. Shared by the sport links and the homepage.
+function latestRankingSnapshot(availability) {
+	const [division] = Object.keys(availability);
+	if (!division) return undefined;
+	const year = Math.max(...Object.keys(availability[division]).map(Number));
+	const { postseason, regularWeeks } = availability[division][year];
+	return { division, year, week: postseason ? 'final' : String(regularWeeks.at(-1)) };
+}
 
-			const rankings = {};
-			for (let i = 0; i < rankingObjects.length; i++) {
-				const obj = rankingObjects[i];
-				rankings[obj.year] = {
-					weeks: obj.weeks,
-					postseason: obj.postseason === 1,
-					...(sport === 'ncaaw' && { regularWeeks: (obj.regular_weeks || []).map(Number) }),
-				};
+// Build-scoped caches store promises so concurrent callers share a fetch.
+// clearCaches() resets them before the next Eleventy build.
+let rankingsBySport = {};
+async function availableRankings(sportKey) {
+	if (!rankingsBySport[sportKey]) {
+		rankingsBySport[sportKey] = (async () => {
+			const { dbSport, divisions, optional } = SPORTS[sportKey];
+			const availability = {};
+			for (const division of divisions) {
+				const rows = await db.availableRankingsDB(dbSport, isFbsDivision(division));
+				const seasons = {};
+				for (const row of rows) {
+					const postseason = row.postseason === 1;
+					const regularWeeks = (row.regular_weeks ?? []).map(Number);
+					if (postseason || regularWeeks.length) seasons[row.year] = { postseason, regularWeeks };
+				}
+				if (Object.keys(seasons).length) availability[division] = seasons;
 			}
-			return rankings;
+			if (!optional && !Object.keys(availability).length) {
+				throw new Error(`Not found: no rankings available for sport '${sportKey}'`);
+			}
+			return availability;
 		})();
 	}
-
-	return rankingsBySport[sport];
+	return rankingsBySport[sportKey];
 }
 
 let teamInfoBySport = {};
@@ -222,13 +225,11 @@ async function allGames() {
 
 async function getRankingPathParams() {
 	const paths = [];
-	for (const [sportKey, sportConfig] of Object.entries(SPORTS)) {
-		const avail = await availableRankings(sportConfig.dbSport);
-		for (const division of sportConfig.divisions) {
-			for (const [year, value] of Object.entries(avail)) {
-				const { weeks, postseason, regularWeeks } = value;
-				const publishedWeeks = regularWeeks ?? Array.from({ length: weeks }, (_, i) => i + 1);
-				for (const week of publishedWeeks) {
+	for (const sportKey of Object.keys(SPORTS)) {
+		const availability = await availableRankings(sportKey);
+		for (const [division, seasons] of Object.entries(availability)) {
+			for (const [year, { postseason, regularWeeks }] of Object.entries(seasons)) {
+				for (const week of regularWeeks) {
 					paths.push({
 						params: {
 							sport: sportKey,
@@ -306,6 +307,7 @@ function setDb(mockDb) {
 
 module.exports = {
 	availableRankings,
+	latestRankingSnapshot,
 	availableTeams,
 	getRanking,
 	getTeamRankings,

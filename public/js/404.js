@@ -1,6 +1,10 @@
 // Smart redirect logic for the 404 page (loaded via
-// <script src="/js/404.js" defer>). Reads the serialized rankings JSON from
-// #available-rankings and sends stale ranking/team URLs to a valid page.
+// <script src="/js/404.js" defer>). Reads the serialized per-division
+// rankings JSON from #available-rankings and sends stale ranking/team URLs to
+// a published page. Fallbacks mirror the ranking island's dropdown targets:
+// keep the requested year/week only when the destination division published
+// it, otherwise land on the latest published snapshot (Final if present,
+// otherwise the highest published regular week).
 (function () {
 	const path = window.location.pathname.replace(/\/$/, '');
 	const parts = path.split('/').filter(Boolean);
@@ -11,9 +15,8 @@
 		return;
 	}
 
-	// Sport keys are derived from the serialized rankings JSON rather than a
-	// hard-coded list. (Divisions are not present in that JSON, so the
-	// per-sport division lists below stay hard-coded.)
+	// Sport and division keys are both derived from the serialized rankings
+	// JSON; a division with no published snapshots is not a redirect target.
 	var dataEl = document.getElementById('available-rankings');
 	if (!dataEl || !dataEl.textContent) return;
 	var allAvail;
@@ -36,67 +39,49 @@
 		return;
 	}
 
-	var division = rankingParts[1] ? rankingParts[1].toLowerCase() : '';
+	var prefix = sport || 'ncaaf';
+	var sportAvail = allAvail[prefix];
+	if (!sportAvail) {
+		window.location.replace('/');
+		return;
+	}
+
+	var requestedDivision = rankingParts[1] ? rankingParts[1].toLowerCase() : '';
 	var year = rankingParts[2] || '';
 	var week = rankingParts[3] || '';
 
-	var avail = sport ? allAvail[sport] : allAvail['ncaaf'];
-	var prefix = sport || 'ncaaf';
-
-	if (!avail || !(year in avail)) {
+	// First configured division with data is the sport's default (FBS for
+	// football); JSON keys preserve the build's division order.
+	var divisions = Object.keys(sportAvail);
+	var division = divisions.includes(requestedDivision) ? requestedDivision : divisions[0];
+	if (!division) {
 		window.location.replace('/');
 		return;
 	}
 
-	var sportDivisions = {
-		ncaaf: ['fbs', 'fcs'],
-		ncaam: ['d1'],
-		ncaaw: ['d1'],
-	};
-	var validDivisions = sportDivisions[prefix] || ['fbs', 'fcs'];
-	if (!validDivisions.includes(division)) {
+	var divisionAvail = sportAvail[division];
+	var years = Object.keys(divisionAvail).sort().reverse();
+	var targetYear = years.includes(year) ? year : years[0];
+	if (!targetYear) {
 		window.location.replace('/');
 		return;
 	}
 
-	var yearInfo = avail[year];
-	var weeks = Number(yearInfo.weeks);
-	var postseason = Boolean(yearInfo.postseason);
+	var yearInfo = divisionAvail[targetYear];
+	if (!yearInfo || !Array.isArray(yearInfo.regularWeeks)) return;
+	var weeks = yearInfo.regularWeeks.map(String);
+	if (yearInfo.postseason) weeks.push('final');
 
-	if (Array.isArray(yearInfo.regularWeeks)) {
-		var weekNumber = Number(week);
-		var targetWeek = yearInfo.regularWeeks.includes(weekNumber)
-			? String(weekNumber)
-			: postseason
-				? 'final'
-				: String(weeks);
-		var target = '/' + prefix + '/ranking/' + division + '/' + year + '/' + targetWeek;
-		if (path !== target) window.location.replace(target + '/');
+	// Redirect to the canonical week segment, even for obsolete spellings
+	// such as FINAL or 05; never redirect to another unbuilt URL.
+	var requestedWeek = /^\d+$/.test(week) ? String(Number(week)) : week.toLowerCase();
+	var targetWeek = weeks.includes(requestedWeek) ? requestedWeek : weeks[weeks.length - 1];
+	if (!targetWeek) {
+		// The season has no published snapshot to fall back to.
+		window.location.replace('/');
 		return;
 	}
 
-	if (week.toLowerCase() === 'final' && !postseason) {
-		window.location.replace('/' + prefix + '/ranking/' + division + '/' + year + '/' + weeks);
-		return;
-	}
-
-	if (week.toLowerCase() !== 'final') {
-		var weekNum = Number(week);
-		if (!Number.isInteger(weekNum)) {
-			window.location.replace(
-				'/' + prefix + '/ranking/' + division + '/' + year + '/' + (postseason ? 'final' : weeks),
-			);
-			return;
-		}
-		if (weekNum > weeks) {
-			window.location.replace(
-				'/' + prefix + '/ranking/' + division + '/' + year + '/' + (postseason ? 'final' : weeks),
-			);
-			return;
-		}
-		if (weekNum < 1) {
-			window.location.replace('/' + prefix + '/ranking/' + division + '/' + year + '/1');
-			return;
-		}
-	}
+	var target = '/' + prefix + '/ranking/' + division + '/' + targetYear + '/' + targetWeek;
+	if (path !== target) window.location.replace(target + '/');
 })();
