@@ -1,31 +1,17 @@
-const { availableRankings, getRanking } = require('../eleventy/lib/utils');
+const { availableRankings, getRanking, latestRankingSnapshot } = require('../eleventy/lib/utils');
+const { isFbsDivision } = require('../eleventy/lib/constants');
 const { assetPath } = require('../eleventy/lib/manifest');
 
 module.exports = async function () {
-	const avail = await availableRankings('ncaaf');
-	let year = -1;
-	for (const key in avail) {
-		const keyNum = Number(key);
-		if (keyNum > year) {
-			year = keyNum;
-		}
-	}
-
-	const currYear = avail[year.toString()];
-	const week = currYear.postseason ? 'final' : currYear.weeks.toString();
-	const ranking = await getRanking('ncaaf', true, year, week);
+	const sport = 'ncaaf';
+	const availRanks = await availableRankings(sport);
+	const { division, year, week } = latestRankingSnapshot(availRanks);
+	const ranking = await getRanking(sport, isFbsDivision(division), year, week);
 
 	return {
 		title: null,
 		description: 'Computer rankings for FBS and FCS college football seasons.',
 		islandScript: assetPath('src/client/ranking.ts'),
-		rankingData: {
-			availRanks: avail,
-			ranking,
-			division: 'fbs',
-			year,
-			week,
-			sport: 'ncaaf',
-		},
+		rankingData: { availRanks, ranking, division, year, week, sport },
 	};
 };

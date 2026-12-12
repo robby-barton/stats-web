@@ -1,52 +1,53 @@
 import { createRequire } from 'module';
 import { describe, expect, it } from 'vitest';
 
-// Load the data file and utils through the same CJS require graph so setDb()
-// patches the instance the data file actually uses.
+// Share the data file's CJS require graph so setDb() changes its utils instance.
 const require = createRequire(import.meta.url);
 const utils = require('./utils.js');
 const availableRankingsData = require('../../src/_data/availableRankings.js');
 
-describe('availableRankings data', () => {
-	it('omits optional sports with no ranking rows so the 404 known-sport list stays truthful', async () => {
-		utils.setDb({
-			availableRankingsDB: async (sport) => {
-				if (sport === 'ncaaf') {
-					return [{ year: 2024, weeks: 5, postseason: 1 }];
-				}
-				if (sport === 'ncaam') {
-					return [{ year: 2025, weeks: 4, postseason: 0 }];
-				}
-				return [];
-			},
-		});
+function setSchedules({ fcs = [], ncaaw = [] } = {}) {
+	utils.setDb({
+		availableRankingsDB: async (sport, fbs) => {
+			if (sport === 'ncaaf') return fbs ? [{ year: 2026, postseason: 0, regular_weeks: [1, 2] }] : fcs;
+			if (sport === 'ncaam' && fbs) return [{ year: 2025, postseason: 0, regular_weeks: [1, 2, 3, 4] }];
+			if (sport === 'ncaaw' && fbs) return ncaaw;
+			return [];
+		},
+	});
+}
 
+describe('availableRankings data', () => {
+	it('omits unpublished divisions and optional sports from the 404 catalog', async () => {
+		setSchedules();
 		const result = await availableRankingsData();
-		expect(Object.keys(result).sort()).toEqual(['ncaaf', 'ncaam']);
+		expect(Object.keys(result)).toEqual(['ncaaf', 'ncaam']);
+		expect(Object.keys(result.ncaaf)).toEqual(['fbs']);
+		expect(Object.keys(result.ncaam)).toEqual(['d1']);
 	});
 
-	it('includes ncaaw when women ranking rows exist', async () => {
-		utils.setDb({
-			availableRankingsDB: async (sport) => {
-				if (sport === 'ncaaf') {
-					return [{ year: 2024, weeks: 5, postseason: 1 }];
-				}
-				if (sport === 'ncaam') {
-					return [{ year: 2025, weeks: 4, postseason: 0 }];
-				}
-				if (sport === 'ncaaw') {
-					return [
-						{ year: 2026, weeks: 0, postseason: 1, regular_weeks: null },
-						{ year: 2027, weeks: 3, postseason: 0, regular_weeks: [1, 3] },
-					];
-				}
-				return [];
+	it('keys availability per division so unequal schedules stay separate', async () => {
+		setSchedules({ fcs: [{ year: 2001, postseason: 0, regular_weeks: [1, 2, 4] }] });
+		const result = await availableRankingsData();
+		expect(result.ncaaf).toEqual({
+			fbs: { 2026: { postseason: false, regularWeeks: [1, 2] } },
+			fcs: { 2001: { postseason: false, regularWeeks: [1, 2, 4] } },
+		});
+	});
+
+	it('includes NCAAW when published, preserving gaps and Final-only seasons', async () => {
+		setSchedules({
+			ncaaw: [
+				{ year: 2026, postseason: 1, regular_weeks: null },
+				{ year: 2027, postseason: 0, regular_weeks: [1, 3] },
+			],
+		});
+		const result = await availableRankingsData();
+		expect(result.ncaaw).toEqual({
+			d1: {
+				2026: { postseason: true, regularWeeks: [] },
+				2027: { postseason: false, regularWeeks: [1, 3] },
 			},
 		});
-
-		const result = await availableRankingsData();
-		expect(Object.keys(result).sort()).toEqual(['ncaaf', 'ncaam', 'ncaaw']);
-		expect(result.ncaaw['2026']).toEqual({ weeks: 0, postseason: true, regularWeeks: [] });
-		expect(result.ncaaw['2027']).toEqual({ weeks: 3, postseason: false, regularWeeks: [1, 3] });
 	});
 });

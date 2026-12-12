@@ -1,5 +1,5 @@
 const { availableRankings, getRanking } = require('../../eleventy/lib/utils');
-const { SPORTS } = require('../../eleventy/lib/constants');
+const { SPORTS, isFbsDivision } = require('../../eleventy/lib/constants');
 
 module.exports = {
 	pagination: {
@@ -36,12 +36,12 @@ module.exports = {
 		rankingData: async (data) => {
 			const sport = data.rankingPath.params.sport;
 			const dbSport = SPORTS[sport].dbSport;
-			const availRanks = await availableRankings(dbSport);
 			const division = data.rankingPath.params.division;
 			const year = Number(data.rankingPath.params.year);
 			const week = data.rankingPath.params.week;
-			const fbs = division === 'fbs' || division === 'd1';
+			const fbs = isFbsDivision(division);
 			const ranking = await getRanking(dbSport, fbs, year, week);
+			const availRanks = await availableRankings(sport);
 			return {
 				availRanks,
 				ranking,

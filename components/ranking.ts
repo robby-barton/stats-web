@@ -1,10 +1,10 @@
 import styles from '@components/ranking.module.css';
 import { createRankingTable } from '@components/rankingTable';
 import { renderSelector } from '@components/selector';
-import { AvailRanks, Rank } from '@lib/types';
+import { Rank, SportAvail } from '@lib/types';
 
 type RankingProps = {
-	availRanks: AvailRanks;
+	availRanks: SportAvail;
 	ranking: Rank[];
 	division: string;
 	year: number;
