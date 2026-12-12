@@ -16,16 +16,19 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "baseUrl": ".",
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "paths": {
       "@components/*": [
-        "components/*"
+        "./components/*"
       ],
       "@styles/*": [
-        "styles/*"
+        "./styles/*"
       ],
       "@lib/*": [
-        "lib/*"
+        "./lib/*"
       ]
     },
     "plugins": [
