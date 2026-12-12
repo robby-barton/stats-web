@@ -5,6 +5,12 @@ function isAllYears() {
 	return process.env.ELEVENTY_ALL_YEARS === '1' || process.env.ELEVENTY_ALL_YEARS === 'true';
 }
 
+// Optional sports can have no published rankings during a rolling deployment.
+// When rankings do exist, they still require team metadata.
+function isOptionalSport(sport) {
+	return Object.values(SPORTS).some((config) => config.dbSport === sport && config.optional);
+}
+
 // Build-scoped caches: each entry holds the PROMISE of the computed value so
 // concurrent in-flight calls share one underlying fetch. Cleared by
 // clearCaches() on the 'eleventy.before' event (see eleventy.config.cjs).
@@ -14,6 +20,12 @@ async function availableRankings(sport) {
 		rankingsBySport[sport] = (async () => {
 			const rankingObjects = await db.availableRankingsDB(sport);
 			if (!rankingObjects.length) {
+				// Optional sports (e.g. ncaaw) simply contribute no pages when the
+				// database has no ranking rows for them; required sports are a
+				// build-fatal data problem.
+				if (isOptionalSport(sport)) {
+					return {};
+				}
 				throw new Error(`Not found: no rankings available for sport '${sport}'`);
 			}
 
@@ -23,6 +35,7 @@ async function availableRankings(sport) {
 				rankings[obj.year] = {
 					weeks: obj.weeks,
 					postseason: obj.postseason === 1,
+					...(sport === 'ncaaw' && { regularWeeks: (obj.regular_weeks || []).map(Number) }),
 				};
 			}
 			return rankings;
@@ -143,6 +156,9 @@ async function loadTeamRankings(sport) {
 	if (!teamRankingsBySport[sport]) {
 		teamRankingsBySport[sport] = (async () => {
 			const results = await db.getAllTeamRankingsDB(sport);
+			if (isOptionalSport(sport) && !results.length) {
+				return {};
+			}
 			const teams = await availableTeams(sport);
 			const byTeam = {};
 
@@ -178,10 +194,7 @@ async function getTeamRankings(sport, team) {
 
 async function getRankedTeams(sport) {
 	const byTeam = await loadTeamRankings(sport);
-	const allTeams = await availableTeams(sport);
-	return Object.keys(byTeam)
-		.map((teamId) => allTeams[teamId])
-		.filter(Boolean);
+	return Object.values(byTeam).map((ranks) => ranks[0].team);
 }
 
 async function allGames() {
@@ -213,14 +226,15 @@ async function getRankingPathParams() {
 		const avail = await availableRankings(sportConfig.dbSport);
 		for (const division of sportConfig.divisions) {
 			for (const [year, value] of Object.entries(avail)) {
-				const { weeks, postseason } = value;
-				for (let i = 1; i <= weeks; i++) {
+				const { weeks, postseason, regularWeeks } = value;
+				const publishedWeeks = regularWeeks ?? Array.from({ length: weeks }, (_, i) => i + 1);
+				for (const week of publishedWeeks) {
 					paths.push({
 						params: {
 							sport: sportKey,
 							division: division,
 							year: year,
-							week: i.toString(),
+							week: week.toString(),
 						},
 					});
 				}

@@ -8,6 +8,8 @@ PostgreSQL by [stats-go](https://github.com/robby-barton/stats-go).
 
 - **NCAAF** (College Football) — FBS and FCS divisions
 - **NCAAM** (College Basketball) — D1
+- **NCAAW** (Women's College Basketball) — D1 (optional: pages are generated
+  only when women's ranking rows exist in the database)
 
 Team pages aggregate ranking history across all sports and provide tabs to switch
 between them. Ranking links include a `#sport` hash (e.g.

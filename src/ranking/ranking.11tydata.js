@@ -13,7 +13,7 @@ module.exports = {
 		islandScript: (data) => `/assets/build/${data.viteManifest['src/client/ranking.ts'].file}`,
 		title: (data) => {
 			const sport = data.rankingPath.params.sport;
-			const sportLabels = { ncaaf: 'NCAAF', ncaam: 'NCAAM' };
+			const sportLabels = { ncaaf: 'NCAAF', ncaam: 'NCAAM', ncaaw: 'NCAAW' };
 			const sportLabel = sportLabels[sport] || sport.toUpperCase();
 			const division = data.rankingPath.params.division.toUpperCase();
 			const week =
@@ -24,7 +24,7 @@ module.exports = {
 		},
 		description: (data) => {
 			const sport = data.rankingPath.params.sport;
-			const sportLabels = { ncaaf: 'NCAAF', ncaam: 'NCAAM' };
+			const sportLabels = { ncaaf: 'NCAAF', ncaam: 'NCAAM', ncaaw: 'NCAAW' };
 			const sportLabel = sportLabels[sport] || sport.toUpperCase();
 			const division = data.rankingPath.params.division.toUpperCase();
 			const week =

@@ -26,15 +26,26 @@ function getSql() {
 	return sql;
 }
 
+// The women's D1 publication contract reserves week 0 for the Final.
+function publishedRankingsFilter(sport) {
+	const sql = getSql();
+	return sport === 'ncaaw'
+		? sql`and fbs and ((postseason = 0 and week > 0) or (postseason = 1 and week = 0))`
+		: sql``;
+}
+
 async function availableRankingsDB(sport) {
 	const rankingObjects = await getSql()`
 		select
 			year,
 			max(case when postseason = 0 then week else 0 end) as weeks,
-			max(postseason) as postseason
+			max(postseason) as postseason,
+			array_agg(distinct week order by week) filter (
+				where sport = 'ncaaw' and postseason = 0 and week > 0
+			) as regular_weeks
 		from team_week_results
 		where
-			sport = ${sport}
+			sport = ${sport} ${publishedRankingsFilter(sport)}
 		group by
 			year
 		order by
@@ -105,7 +116,7 @@ async function getRankingsForYearDB(sport, fbs, year) {
 		where
 			sport = ${sport} and
 			fbs = ${fbs} and
-			year = ${year}
+			year = ${year} ${publishedRankingsFilter(sport)}
 		order by
 			postseason,
 			week,
@@ -133,7 +144,7 @@ async function getRankingsForDivisionDB(sport, fbs) {
 		from team_week_results
 		where
 			sport = ${sport} and
-			fbs = ${fbs}
+			fbs = ${fbs} ${publishedRankingsFilter(sport)}
 		order by
 			year,
 			postseason,
@@ -175,7 +186,7 @@ async function getAllTeamRankingsDB(sport) {
 			postseason
 		from team_week_results
 		where
-			sport = ${sport}
+			sport = ${sport} ${publishedRankingsFilter(sport)}
 		order by
 			team_id,
 			year,
