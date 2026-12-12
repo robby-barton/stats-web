@@ -36,7 +36,8 @@
     "target": "ES2017"
   },
   "include": [
-    "**/*.ts"
+    "**/*.ts",
+    "**/*.mts"
   ],
   "exclude": [
     "node_modules"

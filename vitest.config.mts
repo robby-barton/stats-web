@@ -4,9 +4,9 @@ import path from 'path';
 export default defineConfig({
 	resolve: {
 		alias: {
-			'@components': path.resolve(__dirname, 'components'),
-			'@lib': path.resolve(__dirname, 'lib'),
-			'@styles': path.resolve(__dirname, 'styles'),
+			'@components': path.resolve(import.meta.dirname, 'components'),
+			'@lib': path.resolve(import.meta.dirname, 'lib'),
+			'@styles': path.resolve(import.meta.dirname, 'styles'),
 		},
 	},
 	test: {

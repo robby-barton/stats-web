@@ -93,7 +93,7 @@ initialized into server-rendered HTML using vanilla TypeScript.
 ### Island Entry Points
 
 Each entry point in `src/client/` corresponds to a Vite input in
-`vite.config.ts`:
+`vite.config.mts`:
 
 | Entry Point      | Island Name    | Page              |
 |------------------|----------------|-------------------|

@@ -86,7 +86,7 @@ Key patterns:
 - **Vite builds assets independently** — `yarn build:assets` produces JS
   bundles in `src/assets/build/`; Eleventy copies them to `_site/`
 - **Path aliases** — `@components`, `@lib`, `@styles` (configured in
-  `vite.config.ts`)
+  `vite.config.mts`)
 
 ## Conventions
 

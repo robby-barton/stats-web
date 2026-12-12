@@ -88,10 +88,10 @@ const eslintConfig = [
 		),
 	).map((config) => ({
 		...config,
-		files: ['**/*.ts'],
+		files: ['**/*.ts', '**/*.mts'],
 	})),
 	{
-		files: ['**/*.ts'],
+		files: ['**/*.ts', '**/*.mts'],
 
 		plugins: {
 			'@typescript-eslint': fixupPluginRules(typescriptEslint),
