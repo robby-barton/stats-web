@@ -83,15 +83,15 @@ module.exports = () => ({ homeAsset: assetPath('${entry}') });\n`,
 		expect(html).toContain(`href="${initial}"`);
 
 		await writeFile(join(cwd, entry), "console.log('ranking-rebuilt');\n");
-		const updated = await vi.waitFor(async () => {
+		await vi.waitFor(async () => {
 			const current = await bundleUrl();
 			expect(current).not.toBe(initial);
 			const html = await readUrl(server);
 			expect(html).toContain(`src="${current}"`);
 			expect(html).toContain(`href="${current}"`);
-			return current;
+			// Eleventy can write the HTML before its passthrough copy finishes.
+			expect(await readUrl(`${server}${current}`)).toContain('ranking-rebuilt');
 		}, waitOptions);
-		expect(await readUrl(`${server}${updated}`)).toContain('ranking-rebuilt');
 	} catch (error) {
 		throw new Error(`Watcher output:\n${children.map(({ output }) => output).join('\n')}`, { cause: error });
 	} finally {
