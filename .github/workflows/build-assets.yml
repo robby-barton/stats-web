@@ -15,3 +15,5 @@ jobs:
       - run: corepack prepare yarn@1.22.19 --activate
       - run: yarn --frozen-lockfile
       - run: yarn build:assets
+      - name: Check rendered site artifacts
+        run: yarn test:artifacts

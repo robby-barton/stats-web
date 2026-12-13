@@ -17,6 +17,7 @@
     "dev": "yarn clean && yarn build:assets && yarn dev:eleventy",
     "build": "yarn clean && yarn build:eleventy",
     "test": "vitest run",
+    "test:artifacts": "node --test eleventy/test/artifacts.mjs",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest"
   },
@@ -41,6 +42,7 @@
     "eslint-plugin-import": "^2.27.5",
     "eslint-plugin-prettier": "^5.5.7",
     "globals": "^17.14.0",
+    "htmlparser2": "^7.1.1",
     "prettier": "^3.10.1",
     "tailwindcss": "^4.2.1",
     "typescript": "6.0.3",
