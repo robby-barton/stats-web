@@ -43,6 +43,9 @@ yarn build
 ```
 
 Vite runs first so that built JS bundles are available for Eleventy to copy.
+In `yarn dev`, Vite updates `.vite-assets-stamp` after writing a watch build.
+Eleventy watches that stamp rather than the output directory and clears its
+cached manifest before rendering, so the new hashed URLs are used on rebuild.
 
 ## Module System Boundary
 

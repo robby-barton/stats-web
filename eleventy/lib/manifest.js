@@ -3,6 +3,10 @@ const path = require('path');
 
 let _manifest;
 
+function clearManifestCache() {
+	_manifest = undefined;
+}
+
 function manifestPath() {
 	return path.resolve(__dirname, '../../src/assets/build/.vite/manifest.json');
 }
@@ -24,4 +28,4 @@ function assetPath(entryKey) {
 	return `/assets/build/${entry.file}`;
 }
 
-module.exports = { getManifest, assetPath };
+module.exports = { getManifest, assetPath, clearManifestCache };
