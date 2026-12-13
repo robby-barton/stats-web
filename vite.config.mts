@@ -1,9 +1,21 @@
 import path from 'path';
+import { writeFile } from 'node:fs/promises';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-	plugins: [tailwindcss()],
+	plugins: [
+		tailwindcss(),
+		{
+			name: 'notify-eleventy',
+			apply: 'build',
+			async writeBundle() {
+				if (this.meta.watchMode) {
+					await writeFile(path.resolve(import.meta.dirname, '.vite-assets-stamp'), String(Date.now()));
+				}
+			},
+		},
+	],
 	publicDir: false,
 	resolve: {
 		alias: {
