@@ -46,6 +46,17 @@ yarn lint
 yarn test
 ```
 
+Check rendered artifacts (also runs in CI after the asset build):
+
+```sh
+yarn build:assets && yarn test:artifacts
+```
+
+This renders the real Eleventy templates with in-memory data and checks ranking
+routes, the sitemap, island props, and copied assets. It needs no database or
+credentials; use `yarn build` against the dev database to validate SQL and
+schema compatibility.
+
 ## Environment
 
 Provide a `.env` file with `DATABASE_URL` or `DEV_DATABASE_URL` for build-time
